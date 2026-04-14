@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Grupo THV - ERP Frota Nuvem</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-storage-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        thv: {
+                            dark: '#001a2c',
+                            main: '#003A5D',
+                            light: '#005C94',
+                            accent: '#0078C2',
+                            bg: '#F0F4F8'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #F0F4F8; color: #1e293b; }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #e2e8f0; }
+        ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+        
+        .main-tab.active { border-bottom: 3px solid #003A5D; color: #003A5D; font-weight: 700; }
+        .inner-tab.active { background-color: #003A5D; color: white; }
+        .inner-tab { background-color: #f1f5f9; color: #64748b; transition: all 0.2s; }
+        
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        .corp-card {
+            background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px;
+            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+            transition: all 0.2s ease;
+        }
+        .corp-card:hover { box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); border-color: #cbd5e1; }
+        
+        .timeline-line::before { content: ''; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: #e2e8f0; }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col selection:bg-thv-main selection:text-white">
+
+    <div id="loginScreen" class="fixed inset-0 bg-slate-900 z-[100] flex items-center justify-center p-4">
+        <div class="bg-white p-10 rounded-xl shadow-2xl w-full max-w-md flex flex-col items-center">
+            <div class="w-32 h-32 mb-6 relative">
+                <img src="image_1de3c7.png" alt="Grupo THV" class="w-full h-full object-contain drop-shadow-md" onerror="this.src='https://placehold.co/200x200/003A5D/FFF?text=THV'">
+            </div>
+            <h2 class="text-xl font-bold text-slate-800 mb-1">ERP Logístico - Conectado</h2>
+            <p class="text-center text-slate-500 mb-8 text-sm">Servidor em Nuvem Firebase Ativo</p>
+            
+            <form id="loginForm" onsubmit="handleLogin(event)" class="w-full">
+                <div class="mb-4">
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Usuário</label>
+                    <select id="username" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-3 text-slate-800 font-medium focus:border-thv-main outline-none">
+                        <option value="admin">Coordenação (Master)</option>
+                        <option value="alan">Motorista: Alan</option>
+                        <option value="adailton">Motorista: Adailton</option>
+                        <option value="roberto">Motorista: Sr. Roberto</option>
+                    </select>
+                </div>
+                <div class="mb-8">
+                    <label class="block text-xs font-bold text-slate-600 uppercase tracking-wider mb-2">Senha</label>
+                    <input type="password" id="password" value="123" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-4 py-3 text-slate-800 font-medium focus:border-thv-main outline-none">
+                </div>
+                <button type="submit" class="w-full bg-thv-main hover:bg-thv-light text-white font-bold py-3.5 px-4 rounded-lg transition-colors flex justify-center items-center gap-2">
+                    Entrar no Sistema <i data-lucide="cloud" class="w-5 h-5"></i>
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="appContainer" class="hidden flex-1 flex flex-col h-screen overflow-hidden">
+        
+        <header class="bg-thv-main text-white shrink-0 shadow-md relative z-20">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="bg-white p-1 rounded text-thv-main"><i data-lucide="cloud-cog" class="w-6 h-6"></i></div>
+                    <span class="font-bold text-lg tracking-wide">ERP THV Cloud</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="hidden sm:flex flex-col items-end">
+                        <span id="headerUserName" class="text-sm font-bold">Nome</span>
+                        <span id="headerUserRole" class="text-[10px] text-blue-200 uppercase tracking-widest">Cargo</span>
+                    </div>
+                    <button onclick="logout()" class="p-2 bg-thv-dark/40 hover:bg-thv-dark rounded transition-colors"><i data-lucide="power" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+            
+            <div class="bg-white text-slate-600 shadow border-b border-slate-200">
+                <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex overflow-x-auto">
+                    <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="main-tab active whitespace-nowrap py-3 px-4 text-sm font-medium hover:text-thv-main flex items-center gap-2 transition-colors">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4"></i> Dashboard
+                    </button>
+                    <button onclick="switchTab('frota')" id="tab-btn-frota" class="main-tab whitespace-nowrap py-3 px-4 text-sm font-medium hover:text-thv-main flex items-center gap-2 transition-colors">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i> Pátio / Frota
+                    </button>
+                    <button onclick="switchTab('viagens')" id="tab-btn-viagens" class="main-tab whitespace-nowrap py-3 px-4 text-sm font-medium hover:text-thv-main flex items-center gap-2 transition-colors">
+                        <i data-lucide="route" class="w-4 h-4"></i> Movimentações
+                    </button>
+                    <button onclick="switchTab('manutencao')" id="tab-btn-manutencao" class="main-tab whitespace-nowrap py-3 px-4 text-sm font-medium hover:text-thv-main flex items-center gap-2 transition-colors">
+                        <i data-lucide="wrench" class="w-4 h-4"></i> Manutenções
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+            <div class="max-w-7xl mx-auto w-full h-full">
+
+                <div id="view-dashboard" class="view-section active h-full fade-in">
+                    <div class="mb-6 border-b border-slate-200 pb-4">
+                        <h2 class="text-2xl font-bold text-slate-800">Visão Geral Operacional</h2>
+                        <p class="text-slate-500 text-sm">Resumo estratégico sincronizado em tempo real.</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+                        <div class="corp-card p-5 border-t-4 border-t-blue-500">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Equipamentos Totais</h3>
+                            <p class="text-3xl font-bold text-slate-800" id="dashTotalEqp">0</p>
+                        </div>
+                        <div class="corp-card p-5 border-t-4 border-t-red-500 bg-red-50/30">
+                            <h3 class="text-xs font-bold text-red-500 uppercase mb-2">Em Manutenção</h3>
+                            <p class="text-3xl font-bold text-red-600" id="dashMaintEqp">0</p>
+                        </div>
+                        <div class="corp-card p-5 border-t-4 border-t-thv-main">
+                            <h3 class="text-xs font-bold text-slate-400 uppercase mb-2">Viagens/Movimentos</h3>
+                            <p class="text-3xl font-bold text-slate-800" id="dashTripCount">0</p>
+                        </div>
+                    </div>
+
+                    <h3 class="text-lg font-bold text-slate-800 mb-4">Distribuição Logística (Caçambas e Julietas)</h3>
+                    <div class="corp-card overflow-hidden">
+                        <table class="w-full text-sm text-left">
+                            <thead class="bg-slate-50 text-slate-500 border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-3 font-semibold">Localidade</th>
+                                    <th class="px-4 py-3 font-semibold text-center">Caçambas</th>
+                                    <th class="px-4 py-3 font-semibold text-center">Julietas</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashCityTable" class="divide-y divide-slate-100">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="view-frota" class="view-section hidden h-full fade-in">
+                    
+                    <div id="fleet-categories">
+                        <div class="mb-6 border-b border-slate-200 pb-4">
+                            <h2 class="text-2xl font-bold text-slate-800">Pátio Central de Frota</h2>
+                            <p class="text-slate-500 text-sm">Selecione o módulo para rastrear equipamentos.</p>
+                        </div>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <button onclick="openCategory('caminhao')" class="corp-card p-8 flex flex-col items-center group cursor-pointer border-l-4 border-l-blue-500 hover:bg-slate-50">
+                                <img src="Caminhão com caçamba vazia em 3D.jpg" alt="Caminhões" class="w-28 h-28 mb-4 transition-transform group-hover:scale-105 object-contain drop-shadow-sm" onerror="this.src='https://placehold.co/150x150/003A5D/FFF?text=Caminhoes'">
+                                <h3 class="text-xl font-bold text-slate-800">Caminhões Roll-on</h3>
+                                <p class="text-xs text-slate-500 mt-1 uppercase tracking-widest font-semibold" id="countCam">0 Unidades</p>
+                            </button>
+                            <button onclick="openCategory('julieta')" class="corp-card p-8 flex flex-col items-center group cursor-pointer border-l-4 border-l-purple-500 hover:bg-slate-50">
+                                <img src="Reboque de carga detalhado 3D.jpg" alt="Julietas" class="w-28 h-28 mb-4 transition-transform group-hover:scale-105 object-contain drop-shadow-sm" onerror="this.src='https://placehold.co/150x150/003A5D/FFF?text=Julietas'">
+                                <h3 class="text-xl font-bold text-slate-800">Julietas</h3>
+                                <p class="text-xs text-slate-500 mt-1 uppercase tracking-widest font-semibold" id="countJul">0 Unidades</p>
+                            </button>
+                            <button onclick="openCategory('cacamba')" class="corp-card p-8 flex flex-col items-center group cursor-pointer border-l-4 border-l-emerald-500 hover:bg-slate-50">
+                                <img src="Contentor de lixo azul com detalhes robustos.jpg" alt="Caçambas" class="w-28 h-28 mb-4 transition-transform group-hover:scale-105 object-contain drop-shadow-sm" onerror="this.src='https://placehold.co/150x150/003A5D/FFF?text=Cacambas'">
+                                <h3 class="text-xl font-bold text-slate-800">Caçambas</h3>
+                                <p class="text-xs text-slate-500 mt-1 uppercase tracking-widest font-semibold" id="countCac">0 Unidades</p>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="fleet-items" class="hidden">
+                        <div class="bg-white p-4 rounded-lg border border-slate-200 flex flex-col sm:flex-row justify-between items-center mb-6 gap-4 shadow-sm">
+                            <div class="flex items-center gap-3 w-full sm:w-auto">
+                                <button onclick="backToCategories()" class="p-2 bg-slate-100 hover:bg-slate-200 rounded text-slate-600 transition-colors"><i data-lucide="arrow-left" class="w-5 h-5"></i></button>
+                                <h2 id="activeCategoryTitle" class="text-lg font-bold text-slate-800 uppercase tracking-wide">Veículos</h2>
+                            </div>
+                            <div class="relative w-full sm:w-80">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-3"></i>
+                                <input type="text" id="searchInput" placeholder="Buscar placa, número ou local..." class="w-full bg-slate-50 border border-slate-200 rounded px-9 py-2 text-sm focus:outline-none focus:border-thv-main" onkeyup="filterFleet()">
+                            </div>
+                        </div>
+
+                        <div id="grid-items-container" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+                            </div>
+                    </div>
+                </div>
+
+                <div id="view-viagens" class="view-section hidden h-full fade-in">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b border-slate-200 pb-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Lançamento de Viagens</h2>
+                            <p class="text-slate-500 text-sm">Registra a movimentação e rastreia os equipamentos usados.</p>
+                        </div>
+                        <button onclick="openTripModal()" class="bg-thv-main hover:bg-thv-light text-white px-5 py-2.5 rounded shadow text-sm font-bold flex items-center gap-2 transition-colors">
+                            <i data-lucide="truck" class="w-4 h-4"></i> Lançar Movimentação
+                        </button>
+                    </div>
+
+                    <div class="bg-white p-4 rounded-lg border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center gap-4 mb-4 shadow-sm">
+                        <div class="flex items-center gap-2 w-full sm:w-auto shrink-0">
+                            <i data-lucide="filter" class="w-4 h-4 text-slate-500"></i>
+                            <span class="text-sm font-bold text-slate-700 uppercase tracking-wider">Período:</span>
+                        </div>
+                        <select id="tripFilterPeriod" class="w-full sm:w-48 border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-slate-50 font-medium text-slate-700 cursor-pointer" onchange="handleTripFilterChange()">
+                            <option value="todos">Todos os Registros</option>
+                            <option value="hoje">Hoje</option>
+                            <option value="semana">Últimos 7 Dias</option>
+                            <option value="mes">Este Mês</option>
+                            <option value="personalizado">Personalizado...</option>
+                        </select>
+                        
+                        <div id="tripCustomDateRange" class="hidden flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+                            <input type="date" id="tripFilterStart" class="w-full sm:w-auto border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-slate-50 text-slate-700" onchange="renderTrips()">
+                            <span class="text-slate-500 text-xs font-bold uppercase">Até</span>
+                            <input type="date" id="tripFilterEnd" class="w-full sm:w-auto border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-slate-50 text-slate-700" onchange="renderTrips()">
+                        </div>
+                    </div>
+
+                    <div class="corp-card overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-3">Data/Hora</th>
+                                    <th class="px-4 py-3">Motorista</th>
+                                    <th class="px-4 py-3">Origem ➔ Destino</th>
+                                    <th class="px-4 py-3">Equipamentos Vinculados</th>
+                                    <th class="px-4 py-3">Serviço / Observações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tripsTableBody" class="divide-y divide-slate-100 text-slate-700">
+                                </tbody>
+                        </table>
+                        <div id="emptyTrips" class="hidden p-8 text-center text-slate-400">Nenhuma viagem registrada.</div>
+                    </div>
+                </div>
+
+                <div id="view-manutencao" class="view-section hidden h-full fade-in">
+                    <div class="mb-6 border-b border-slate-200 pb-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                        <div>
+                            <h2 class="text-2xl font-bold text-slate-800">Painel de Manutenção</h2>
+                            <p class="text-slate-500 text-sm">Controle centralizado de avarias e reparos da frota.</p>
+                        </div>
+                        <button onclick="openNewMaintModal(true)" class="bg-red-600 hover:bg-red-700 text-white px-5 py-2.5 rounded shadow text-sm font-bold flex items-center gap-2 transition-colors">
+                            <i data-lucide="plus" class="w-4 h-4"></i> Lançar O.S. Global
+                        </button>
+                    </div>
+
+                    <div class="corp-card overflow-x-auto">
+                        <table class="w-full text-left text-sm whitespace-nowrap">
+                            <thead class="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                                <tr>
+                                    <th class="px-4 py-3">Data Abertura</th>
+                                    <th class="px-4 py-3">Equipamento</th>
+                                    <th class="px-4 py-3">Defeito / O.S.</th>
+                                    <th class="px-4 py-3">Local Atual</th>
+                                    <th class="px-4 py-3">Prev. Saída</th>
+                                    <th class="px-4 py-3 text-center">Status</th>
+                                    <th class="px-4 py-3 text-center">Ação</th>
+                                </tr>
+                            </thead>
+                            <tbody id="maintTableBody" class="divide-y divide-slate-100 text-slate-700">
+                                </tbody>
+                        </table>
+                        <div id="emptyMaint" class="hidden p-8 text-center text-slate-400">Nenhuma manutenção em aberto. Ótimo trabalho!</div>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <div id="assetDossierModal" class="fixed inset-0 bg-slate-900/80 z-[60] hidden flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-4xl h-[90vh] sm:h-[85vh] rounded-xl shadow-2xl flex flex-col overflow-hidden">
+            
+            <div class="bg-thv-main text-white p-4 shrink-0 flex justify-between items-start">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 bg-white/10 rounded-lg p-2" id="dossierIconContainer"></div>
+                    <div>
+                        <h2 class="text-2xl font-bold tracking-tight" id="dossierTitle">Nome</h2>
+                        <div class="flex flex-wrap gap-2 mt-1 text-xs font-semibold uppercase tracking-wider">
+                            <span class="bg-white/20 px-2 py-0.5 rounded" id="dossierPlaca">PLACA</span>
+                            <span class="bg-blue-500 px-2 py-0.5 rounded" id="dossierLocation">📍 LOCAL</span>
+                            <span id="dossierStatusBadge" class="px-2 py-0.5 rounded border border-white/40">STATUS</span>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="closeModal('assetDossierModal')" class="p-2 hover:bg-white/20 rounded transition-colors"><i data-lucide="x" class="w-6 h-6"></i></button>
+            </div>
+
+            <div class="bg-slate-50 border-b border-slate-200 px-4 flex gap-2 shrink-0 overflow-x-auto">
+                <button onclick="switchDossierTab('ficha')" id="dTab-ficha" class="inner-tab active px-4 py-3 text-sm font-bold uppercase tracking-wider rounded-t-lg mt-2 flex items-center gap-2"><i data-lucide="camera" class="w-4 h-4"></i> Ficha & Fotos</button>
+                <button onclick="switchDossierTab('history')" id="dTab-history" class="inner-tab px-4 py-3 text-sm font-bold uppercase tracking-wider rounded-t-lg mt-2 flex items-center gap-2"><i data-lucide="history" class="w-4 h-4"></i> Linha do Tempo</button>
+                <button onclick="switchDossierTab('maint')" id="dTab-maint" class="inner-tab px-4 py-3 text-sm font-bold uppercase tracking-wider rounded-t-lg mt-2 flex items-center gap-2"><i data-lucide="wrench" class="w-4 h-4"></i> Manutenções</button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4 sm:p-6 bg-white relative">
+                
+                <div id="dossier-ficha" class="dossier-view active space-y-6 fade-in">
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div id="formPlacaContainer">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Placa</label>
+                            <input type="text" id="formPlaca" class="w-full bg-slate-50 border border-slate-200 rounded px-3 py-2 text-slate-800 font-bold focus:border-thv-main outline-none uppercase">
+                        </div>
+                        <div id="formKmContainer">
+                            <label class="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Hodômetro Atual (KM)</label>
+                            <input type="number" id="formKm" class="w-full bg-slate-50 border border-slate-200 rounded px-3 py-2 text-slate-800 font-bold focus:border-thv-main outline-none">
+                        </div>
+                        <div id="formLocationContainer">
+                            <label class="block text-[10px] font-bold text-thv-main uppercase tracking-widest mb-1">Localização (Base)</label>
+                            <select id="formLocation" class="w-full bg-blue-50 border border-blue-200 rounded px-3 py-2 text-blue-900 font-bold focus:border-thv-main outline-none cursor-pointer">
+                                <option value="Pátio Base">Pátio Base (Pouso Alegre)</option>
+                                <option value="Camanducaia">Camanducaia</option>
+                                <option value="Cambuí">Cambuí</option>
+                                <option value="Jacuí">Jacuí</option>
+                                <option value="Tapiratiba">Tapiratiba</option>
+                                <option value="Elói Mendes">Elói Mendes</option>
+                                <option value="Alfenas Ambiental">Alfenas Ambiental</option>
+                                <option value="São Gonçalo">São Gonçalo</option>
+                                <option value="LARA">LARA</option>
+                                <option value="Outro">Outro (Especificar na Obs)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-700 border-b border-slate-100 pb-2 mb-3">Vistoria Fotográfica</h4>
+                        <div id="multiPhotoSec" class="grid grid-cols-2 gap-4 hidden">
+                            <div class="border border-slate-200 rounded-lg p-1 text-center relative h-32 group cursor-pointer bg-slate-50 hover:border-thv-main" onclick="triggerPhotoUpload('frente')">
+                                <span class="absolute top-1 left-1 bg-black/70 text-white text-[9px] px-1.5 rounded z-10 font-bold">FRENTE</span>
+                                <img id="img-frente" src="" class="hidden w-full h-full object-cover rounded">
+                                <div id="btn-frente" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400"><i data-lucide="camera" class="w-6 h-6 mb-1"></i><span class="text-[10px]">Anexar Imagem</span></div>
+                            </div>
+                            <div class="border border-slate-200 rounded-lg p-1 text-center relative h-32 group cursor-pointer bg-slate-50 hover:border-thv-main" onclick="triggerPhotoUpload('traseira')">
+                                <span class="absolute top-1 left-1 bg-black/70 text-white text-[9px] px-1.5 rounded z-10 font-bold">TRASEIRA</span>
+                                <img id="img-traseira" src="" class="hidden w-full h-full object-cover rounded">
+                                <div id="btn-traseira" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400"><i data-lucide="camera" class="w-6 h-6 mb-1"></i><span class="text-[10px]">Anexar Imagem</span></div>
+                            </div>
+                            <div class="border border-slate-200 rounded-lg p-1 text-center relative h-32 group cursor-pointer bg-slate-50 hover:border-thv-main" onclick="triggerPhotoUpload('esq')">
+                                <span class="absolute top-1 left-1 bg-black/70 text-white text-[9px] px-1.5 rounded z-10 font-bold">LAT. ESQ</span>
+                                <img id="img-esq" src="" class="hidden w-full h-full object-cover rounded">
+                                <div id="btn-esq" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400"><i data-lucide="camera" class="w-6 h-6 mb-1"></i><span class="text-[10px]">Anexar Imagem</span></div>
+                            </div>
+                            <div class="border border-slate-200 rounded-lg p-1 text-center relative h-32 group cursor-pointer bg-slate-50 hover:border-thv-main" onclick="triggerPhotoUpload('dir')">
+                                <span class="absolute top-1 left-1 bg-black/70 text-white text-[9px] px-1.5 rounded z-10 font-bold">LAT. DIR</span>
+                                <img id="img-dir" src="" class="hidden w-full h-full object-cover rounded">
+                                <div id="btn-dir" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400"><i data-lucide="camera" class="w-6 h-6 mb-1"></i><span class="text-[10px]">Anexar Imagem</span></div>
+                            </div>
+                        </div>
+                        <div id="singlePhotoSec" class="hidden">
+                            <div class="border border-slate-200 rounded-lg p-1 text-center relative h-48 group cursor-pointer bg-slate-50 hover:border-thv-main" onclick="triggerPhotoUpload('unica')">
+                                <img id="img-unica" src="" class="hidden w-full h-full object-cover rounded">
+                                <div id="btn-unica" class="absolute inset-0 flex flex-col items-center justify-center text-slate-400"><i data-lucide="camera" class="w-10 h-10 mb-2"></i><span class="text-xs font-bold">Anexar Fotografia</span></div>
+                            </div>
+                        </div>
+                        <input type="file" id="photoInput" class="hidden" accept="image/*" onchange="handlePhotoUpload(event)">
+                    </div>
+
+                    <div>
+                        <h4 id="statusRadioLabel" class="text-sm font-bold text-slate-700 border-b border-slate-100 pb-2 mb-3">Status e Observações de Vistoria</h4>
+                        <div id="statusRadioGroup" class="flex gap-2 mb-3">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="formStatus" value="verde" class="peer hidden">
+                                <div class="text-center py-2 rounded border border-slate-200 bg-white text-slate-500 peer-checked:bg-green-50 peer-checked:border-green-500 peer-checked:text-green-700 text-xs font-bold">TUDO OK</div>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="formStatus" value="laranja" class="peer hidden">
+                                <div class="text-center py-2 rounded border border-slate-200 bg-white text-slate-500 peer-checked:bg-orange-50 peer-checked:border-orange-500 peer-checked:text-orange-700 text-xs font-bold">REVISAR / AVARIA</div>
+                            </label>
+                        </div>
+                        <textarea id="formNotes" rows="3" placeholder="Registre pequenos detalhes, furos na lona, pneus vazios..." class="w-full bg-slate-50 border border-slate-200 rounded px-3 py-2 text-sm text-slate-800 focus:border-thv-main outline-none resize-none"></textarea>
+                    </div>
+
+                    <button onclick="saveFichaBase()" class="w-full bg-thv-main hover:bg-thv-light text-white font-bold py-3 rounded-lg shadow-md transition-colors flex justify-center items-center gap-2">
+                        <i data-lucide="upload-cloud" class="w-4 h-4"></i> Salvar Alterações na Nuvem
+                    </button>
+                </div>
+
+                <div id="dossier-history" class="dossier-view hidden fade-in relative">
+                    <div class="mb-4 flex justify-between items-center bg-slate-50 p-3 rounded border border-slate-200">
+                        <span class="text-sm font-semibold text-slate-600">Rastreabilidade Completa</span>
+                        <button onclick="openQuickObsModal()" class="text-xs bg-white border border-slate-300 px-3 py-1.5 rounded hover:bg-slate-100 font-bold flex items-center gap-1 shadow-sm"><i data-lucide="message-square-plus" class="w-3 h-3"></i> Lançar Relato Extra</button>
+                    </div>
+                    <div class="relative pl-3 mt-4">
+                        <div class="timeline-line"></div>
+                        <ul id="timelineList" class="space-y-6">
+                            </ul>
+                    </div>
+                </div>
+
+                <div id="dossier-maint" class="dossier-view hidden fade-in">
+                    <div class="mb-4 flex justify-between items-center bg-slate-50 p-3 rounded border border-slate-200">
+                        <span class="text-sm font-semibold text-slate-600">Histórico de O.S. (Consertos)</span>
+                        <button onclick="openNewMaintModal()" class="text-xs bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 font-bold flex items-center gap-1 shadow-sm"><i data-lucide="wrench" class="w-3 h-3"></i> Lançar Defeito</button>
+                    </div>
+                    <div class="space-y-3" id="assetMaintList">
+                        </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <div id="tripModal" class="fixed inset-0 bg-slate-900/80 z-[70] hidden flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-2xl rounded-xl shadow-2xl flex flex-col max-h-[95vh] overflow-hidden">
+            <div class="p-4 border-b border-slate-200 bg-thv-main text-white flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i data-lucide="truck" class="w-5 h-5"></i> Nova Movimentação / Viagem</h3>
+                <button onclick="closeModal('tripModal')" class="hover:text-slate-300"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <div class="p-5 overflow-y-auto space-y-5 bg-slate-50 flex-1">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Data</label>
+                        <input type="date" id="tripDate" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Motorista Responsável</label>
+                        <select id="tripDriver" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white">
+                            <option value="Alan">Alan</option>
+                            <option value="Adailton">Adailton</option>
+                            <option value="Sr. Roberto">Sr. Roberto</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="p-4 border border-slate-200 rounded-lg bg-white shadow-sm space-y-3">
+                    <h4 class="text-xs font-bold text-slate-800 uppercase tracking-widest border-b border-slate-100 pb-1">Vínculo de Equipamentos</h4>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Caminhão Tração (Obrigatório)</label>
+                        <select id="tripTruck" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white"></select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Caçamba no Caminhão</label>
+                            <select id="tripCac1" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white"></select>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Julieta Engatada</label>
+                            <select id="tripJul" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white" onchange="toggleJulCacamba()"></select>
+                        </div>
+                    </div>
+                    <div id="containerJulCacamba" class="hidden bg-slate-50 p-2 rounded border border-slate-200">
+                        <label class="block text-[11px] font-bold text-slate-500 uppercase mb-1">Caçamba na Julieta</label>
+                        <select id="tripCac2" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white"></select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Origem (Partida)</label>
+                        <select id="tripOrigin" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white">
+                            <option value="Pátio Base">Pátio Base (Pouso Alegre)</option>
+                            <option value="Camanducaia">Camanducaia</option>
+                            <option value="Cambuí">Cambuí</option>
+                            <option value="Jacuí">Jacuí</option>
+                            <option value="Tapiratiba">Tapiratiba</option>
+                            <option value="Elói Mendes">Elói Mendes</option>
+                            <option value="Alfenas Ambiental">Alfenas Ambiental</option>
+                            <option value="São Gonçalo">São Gonçalo</option>
+                            <option value="LARA">LARA</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Destino (Chegada)</label>
+                        <select id="tripCity" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none bg-white">
+                            <option value="Pátio Base">Pátio Base (Pouso Alegre)</option>
+                            <option value="Camanducaia">Camanducaia</option>
+                            <option value="Cambuí">Cambuí</option>
+                            <option value="Jacuí">Jacuí</option>
+                            <option value="Tapiratiba">Tapiratiba</option>
+                            <option value="Elói Mendes">Elói Mendes</option>
+                            <option value="Alfenas Ambiental">Alfenas Ambiental</option>
+                            <option value="São Gonçalo">São Gonçalo</option>
+                            <option value="LARA">LARA</option>
+                            <option value="Outro">Outro</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Observações do Transporte</label>
+                    <textarea id="tripNotes" rows="2" placeholder="Serviço padrão: Transporte de Resíduos. Anote aqui apenas se houver alguma ocorrência..." class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none resize-none"></textarea>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-slate-200 bg-white flex justify-end gap-3 shrink-0">
+                <button onclick="closeModal('tripModal')" class="px-4 py-2 text-sm font-bold text-slate-500 hover:bg-slate-100 rounded">Cancelar</button>
+                <button onclick="saveComplexTrip()" class="px-6 py-2 bg-thv-main text-white font-bold rounded shadow hover:bg-thv-light transition-colors">Sincronizar Viagem</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="newMaintModal" class="fixed inset-0 bg-slate-900/80 z-[80] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-xl shadow-2xl overflow-hidden border border-slate-200">
+            <div class="p-4 border-b border-slate-200 bg-red-600 text-white flex justify-between items-center">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i data-lucide="wrench" class="w-5 h-5"></i> Lançar O.S. Manutenção</h3>
+                <button onclick="closeModal('newMaintModal')" class="hover:text-red-200"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-5 space-y-4">
+                <div id="maintTargetContainer">
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Equipamento Vinculado</label>
+                    <div id="maintTargetName" class="font-bold text-slate-800 bg-slate-100 p-2 rounded text-sm hidden">--</div>
+                    <select id="maintTargetSelect" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-red-500 outline-none hidden"></select>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Defeito / Relato do Problema</label>
+                    <textarea id="maintDefect" rows="3" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-red-500 outline-none resize-none"></textarea>
+                </div>
+                <div>
+                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1">Previsão de Saída (Data)</label>
+                    <input type="date" id="maintDate" class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-red-500 outline-none">
+                </div>
+            </div>
+            <div class="p-4 bg-slate-50 flex justify-end gap-2 border-t border-slate-200">
+                <button onclick="closeModal('newMaintModal')" class="px-4 py-2 text-sm font-bold text-slate-500">Cancelar</button>
+                <button onclick="saveMaintenance()" class="px-4 py-2 bg-red-600 text-white font-bold rounded shadow hover:bg-red-700">Gravar Manutenção</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="quickObsModal" class="fixed inset-0 bg-slate-900/80 z-[80] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-xl shadow-2xl overflow-hidden border border-slate-200">
+            <div class="p-4 border-b border-slate-200 bg-slate-100 text-slate-800 flex justify-between items-center">
+                <h3 class="font-bold text-sm flex items-center gap-2"><i data-lucide="message-square-plus" class="w-4 h-4"></i> Adicionar ao Histórico</h3>
+                <button onclick="closeModal('quickObsModal')" class="hover:text-slate-500"><i data-lucide="x" class="w-4 h-4"></i></button>
+            </div>
+            <div class="p-5">
+                <textarea id="quickObsText" rows="4" placeholder="Ex: Lona rasgada identificada no descarregamento..." class="w-full border border-slate-300 rounded px-3 py-2 text-sm focus:border-thv-main outline-none resize-none"></textarea>
+            </div>
+            <div class="p-3 bg-slate-50 flex justify-end gap-2 border-t border-slate-200">
+                <button onclick="saveQuickObs()" class="px-4 py-2 bg-thv-main text-white text-xs font-bold rounded shadow hover:bg-thv-light w-full">Salvar no Histórico do Equipamento</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="cityDetailsModal" class="fixed inset-0 bg-slate-900/80 z-[90] hidden flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-md rounded-xl shadow-2xl overflow-hidden border border-slate-200 max-h-[80vh] flex flex-col">
+            <div class="p-4 border-b border-slate-200 bg-thv-main text-white flex justify-between items-center shrink-0">
+                <h3 class="font-bold text-lg flex items-center gap-2"><i data-lucide="map-pin" class="w-5 h-5"></i> Unidades em <span id="cityDetailsTitle" class="text-thv-main bg-white px-2 py-0.5 rounded ml-1 text-sm"></span></h3>
+                <button onclick="closeModal('cityDetailsModal')" class="hover:text-slate-300"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="p-4 overflow-y-auto bg-slate-50 flex-1">
+                <ul id="cityDetailsList" class="space-y-3"></ul>
+            </div>
+            <div class="p-3 bg-white border-t border-slate-200 text-center">
+                <p class="text-xs text-slate-500 font-medium">Clique em um equipamento para abrir a ficha completa.</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="fixed bottom-6 right-6 transform translate-y-20 opacity-0 transition-all duration-300 z-[200] flex items-center gap-3 px-6 py-4 rounded shadow-xl text-sm font-bold pointer-events-none bg-white text-slate-800 border-l-4 border-l-thv-main">
+        <span id="toastMessage">Notificação</span>
+    </div>
+    
+    <div id="cloudLoading" class="fixed inset-0 bg-slate-900/80 z-[200] hidden flex items-center justify-center backdrop-blur-sm">
+        <div class="bg-white p-6 rounded-xl shadow-2xl flex flex-col items-center gap-4">
+            <i data-lucide="cloud-upload" class="w-10 h-10 text-thv-main animate-bounce"></i>
+            <p class="text-sm font-bold text-slate-700">Sincronizando com a Nuvem THV...</p>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyCA5Z3eUouM2zfunjlBwKyUfImQ0Y-QuH0",
+            authDomain: "projeto-thv-rollon.firebaseapp.com",
+            projectId: "projeto-thv-rollon",
+            storageBucket: "projeto-thv-rollon.firebasestorage.app",
+            messagingSenderId: "293097041176",
+            appId: "1:293097041176:web:c6f645b88c031b88f2026d"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const firestore = firebase.firestore();
+        const storage = firebase.storage();
+
+        const USERS = {
+            'admin': { id: 'admin', role: 'admin', name: 'Administrador' },
+            'alan': { id: 'alan', role: 'driver', name: 'Alan' },
+            'adailton': { id: 'adailton', role: 'driver', name: 'Adailton' },
+            'roberto': { id: 'roberto', role: 'driver', name: 'Sr. Roberto' }
+        };
+
+        const CIDADES = ["Pátio Base", "Camanducaia", "Cambuí", "Jacuí", "Tapiratiba", "Elói Mendes", "Alfenas Ambiental", "São Gonçalo", "LARA", "Outro"];
+
+        const SVGs = {
+            'caminhao': 'Caminhão com caçamba vazia em 3D.jpg',
+            'julieta': 'Reboque de carga detalhado 3D.jpg',
+            'cacamba': 'Contentor de lixo azul com detalhes robustos.jpg'
+        };
+
+        let db = { fleet: [], trips: [], maintenance: [] };
+        let currentUser = null;
+        let currentCategory = null; 
+        let dossierId = null; 
+        let tempPhotos = { frente: null, traseira: null, esq: null, dir: null, unica: null };
+        let photoSlot = null;
+        let isGlobalMaintMode = false;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+            const session = sessionStorage.getItem('FrotaCorp_Session');
+            if (session) {
+                currentUser = JSON.parse(session);
+                showApp();
+                initFirebaseDB();
+            }
+            document.getElementById('tripDate').valueAsDate = new Date();
+        });
+
+        async function initFirebaseDB() {
+            showToast("Conectando ao Banco de Dados da Nuvem...", "info");
+
+            firestore.collection('fleet').onSnapshot(snap => {
+                if (snap.empty) {
+                    console.log("Nuvem Vazia. Semeando Banco de Dados Inicial THV...");
+                    seedInitialData();
+                } else {
+                    db.fleet = snap.docs.map(doc => doc.data());
+                    if(currentCategory) renderFleetGrid();
+                    renderFrotaCounters();
+                    renderDashboard();
+                }
+            });
+
+            firestore.collection('trips').onSnapshot(snap => {
+                db.trips = snap.docs.map(doc => doc.data());
+                renderTrips();
+                renderDashboard();
+            });
+
+            firestore.collection('maintenance').onSnapshot(snap => {
+                db.maintenance = snap.docs.map(doc => doc.data());
+                renderGlobalMaintenance();
+                renderDashboard();
+                if(dossierId && !document.getElementById('assetDossierModal').classList.contains('hidden')) {
+                    renderAssetMaintTab();
+                }
+            });
+        }
+
+        async function seedInitialData() {
+            const batch = firestore.batch();
+            const createAsset = (id, type, name) => ({
+                id, type, name, placa: '', km: '', status: 'verde', location: 'Pátio Base',
+                photos: { frente: null, traseira: null, esq: null, dir: null, unica: null }, notes: '', history: []
+            });
+
+            const caminhoes = [
+                { id: 'cam-1', name: 'Caminhão CAVEIRA', placa: 'RTL-7B21' },
+                { id: 'cam-2', name: 'Caminhão SR ROBERTO', placa: 'SHC-6D32' },
+                { id: 'cam-3', name: 'Caminhão ALAN', placa: 'SJF-7G23' }
+            ];
+            caminhoes.forEach(c => { let a = createAsset(c.id, 'caminhao', c.name); a.placa = c.placa; batch.set(firestore.collection('fleet').doc(a.id), a); });
+
+            const julietas = [
+                { id: 'jul-1', placa: 'RTO-5H87' }, { id: 'jul-2', placa: 'SHC-7J61' }, { id: 'jul-3', placa: 'SHD-5D87' }, { id: 'jul-4', placa: 'TEY-3I58' }
+            ];
+            julietas.forEach((j, i) => { let a = createAsset(j.id, 'julieta', `Julieta ${i+1}`); a.placa = j.placa; batch.set(firestore.collection('fleet').doc(a.id), a); });
+
+            for(let i=1; i<=40; i++) {
+                let a = createAsset(`cac-${i}`, 'cacamba', `Caçamba ${i.toString().padStart(2, '0')}`);
+                batch.set(firestore.collection('fleet').doc(a.id), a);
+            }
+            await batch.commit();
+        }
+
+        function handleLogin(e) {
+            e.preventDefault();
+            const u = document.getElementById('username').value;
+            const p = document.getElementById('password').value;
+            if (p !== '123') { showToast("Senha de teste é 123", "error"); return; }
+            currentUser = USERS[u];
+            sessionStorage.setItem('FrotaCorp_Session', JSON.stringify(currentUser));
+            showApp();
+            initFirebaseDB();
+        }
+
+        function logout() {
+            currentUser = null;
+            sessionStorage.removeItem('FrotaCorp_Session');
+            document.getElementById('appContainer').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+        }
+
+        function showApp() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('appContainer').classList.remove('hidden');
+            document.getElementById('headerUserName').textContent = currentUser.name;
+            document.getElementById('headerUserRole').textContent = currentUser.role === 'admin' ? 'Coordenação' : 'Motorista';
+            switchTab('dashboard'); 
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.add('hidden', 'active'));
+            document.querySelectorAll('.main-tab').forEach(el => el.classList.remove('active'));
+            const sec = document.getElementById(`view-${tabId}`);
+            sec.classList.remove('hidden'); sec.classList.add('active');
+            document.getElementById(`tab-btn-${tabId}`).classList.add('active');
+        }
+
+        function openCategory(type) {
+            currentCategory = type;
+            document.getElementById('activeCategoryTitle').textContent = type === 'caminhao' ? 'Caminhões' : (type === 'julieta' ? 'Julietas' : 'Caçambas');
+            document.getElementById('fleet-categories').classList.add('hidden');
+            document.getElementById('fleet-items').classList.remove('hidden');
+            document.getElementById('searchInput').value = ''; 
+            renderFleetGrid();
+        }
+
+        function backToCategories() {
+            currentCategory = null;
+            document.getElementById('fleet-items').classList.add('hidden');
+            document.getElementById('fleet-categories').classList.remove('hidden');
+        }
+
+        function filterFleet() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const cards = document.getElementById('grid-items-container').children;
+            Array.from(cards).forEach(c => c.style.display = c.getAttribute('data-name').includes(q) ? 'flex' : 'none');
+        }
+
+        async function uploadImageToStorage(dataUrl, path) {
+            if (!dataUrl || dataUrl.startsWith('http')) return dataUrl; 
+            const ref = storage.ref().child(path);
+            await ref.putString(dataUrl, 'data_url');
+            return await ref.getDownloadURL();
+        }
+
+        async function saveFichaBase() {
+            document.getElementById('cloudLoading').classList.remove('hidden'); 
+            try {
+                const asset = db.fleet.find(a => a.id === dossierId);
+                let status = asset.status;
+                let location = asset.location;
+                
+                if (currentUser.role === 'admin') {
+                    status = document.querySelector('input[name="formStatus"]:checked').value;
+                    location = document.getElementById('formLocation').value;
+                }
+
+                const placa = document.getElementById('formPlaca').value.trim().toUpperCase();
+                const km = document.getElementById('formKm').value.trim();
+                const notes = document.getElementById('formNotes').value.trim();
+
+                let updatedPhotos = { ...tempPhotos };
+                for (let key in updatedPhotos) {
+                    if (updatedPhotos[key] && updatedPhotos[key].startsWith('data:image')) {
+                        updatedPhotos[key] = await uploadImageToStorage(updatedPhotos[key], `frota/${dossierId}/${key}_${Date.now()}.jpg`);
+                    }
+                }
+
+                let newHistoryEvent = null;
+                if(asset.status !== status) newHistoryEvent = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'warn', text: `Status alterado para: ${status.toUpperCase()}` };
+                if(asset.location !== location) newHistoryEvent = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'info', text: `Local forçado para [${location}]` };
+
+                const updateObj = { placa, km, notes, status, location, photos: updatedPhotos };
+                if(newHistoryEvent) updateObj.history = firebase.firestore.FieldValue.arrayUnion(newHistoryEvent);
+
+                await firestore.collection('fleet').doc(dossierId).update(updateObj);
+                
+                document.getElementById('cloudLoading').classList.add('hidden');
+                closeModal('assetDossierModal');
+                showToast("Ficha atualizada e enviada para a Nuvem THV!");
+
+            } catch (err) {
+                document.getElementById('cloudLoading').classList.add('hidden');
+                showToast("Erro ao conectar com a Nuvem. Tente novamente.", "error");
+                console.error(err);
+            }
+        }
+
+        async function saveQuickObs() {
+            const txt = document.getElementById('quickObsText').value.trim();
+            if(!txt) return;
+            const newEvent = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'info', text: `Relato Direto: ${txt}` };
+            await firestore.collection('fleet').doc(dossierId).update({ history: firebase.firestore.FieldValue.arrayUnion(newEvent) });
+            closeModal('quickObsModal'); 
+            showToast("Relato gravado.");
+        }
+
+        async function saveComplexTrip() {
+            const date = document.getElementById('tripDate').value;
+            const driver = document.getElementById('tripDriver').value;
+            const truckId = document.getElementById('tripTruck').value;
+            const julId = document.getElementById('tripJul').value;
+            const cac1Id = document.getElementById('tripCac1').value;
+            const cac2Id = document.getElementById('tripCac2').value;
+            const originCity = document.getElementById('tripOrigin').value;
+            const destCity = document.getElementById('tripCity').value;
+            const notes = document.getElementById('tripNotes').value.trim();
+
+            if(!date || !truckId || !originCity || !destCity) { showToast("Data, Caminhão, Origem e Destino são obrigatórios.", "error"); return; }
+            if(cac1Id && cac1Id === cac2Id) { showToast("Você selecionou a mesma caçamba duas vezes.", "error"); return; }
+
+            document.getElementById('cloudLoading').classList.remove('hidden');
+
+            try {
+                const getName = id => id ? db.fleet.find(f=>f.id===id).name : null;
+                const eqpList = [getName(truckId)];
+                if(julId) eqpList.push(getName(julId));
+                if(cac1Id) eqpList.push(getName(cac1Id));
+                if(cac2Id) eqpList.push(getName(cac2Id));
+
+                const tripId = 'trip_'+Date.now();
+                const trip = {
+                    id: tripId, loggedBy: currentUser.id, date, driverName: driver, truckId, julId, cac1Id, cac2Id,
+                    origin: originCity, destination: destCity, notes, eqpString: eqpList.join(' + ')
+                };
+
+                const batch = firestore.batch();
+                batch.set(firestore.collection('trips').doc(tripId), trip);
+
+                const event = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'trip', text: `Movido de [${originCity}] para [${destCity}] pelo Motorista: ${driver}. Obs: ${notes||'-'}` };
+                
+                [truckId, julId, cac1Id, cac2Id].forEach(id => {
+                    if(id) batch.update(firestore.collection('fleet').doc(id), { location: destCity, history: firebase.firestore.FieldValue.arrayUnion(event) });
+                });
+
+                await batch.commit();
+                
+                document.getElementById('cloudLoading').classList.add('hidden');
+                closeModal('tripModal');
+                showToast("Viagem e Rastreamentos sincronizados!");
+
+            } catch(e) {
+                document.getElementById('cloudLoading').classList.add('hidden');
+                showToast("Erro ao sincronizar. Verifique a internet.", "error");
+            }
+        }
+
+        async function saveMaintenance() {
+            let targetAssetId = isGlobalMaintMode ? document.getElementById('maintTargetSelect').value : dossierId;
+            if (!targetAssetId) { showToast("Selecione o equipamento com defeito.", "error"); return; }
+            
+            const defect = document.getElementById('maintDefect').value.trim();
+            const date = document.getElementById('maintDate').value;
+            if(!defect) { showToast("Preencha o defeito.", "error"); return; }
+
+            const mId = 'maint_' + Date.now();
+            const maint = { id: mId, assetId: targetAssetId, openDate: new Date().toLocaleDateString('pt-BR'), closeDate: null, defect, expected: date, status: 'aberto' };
+            const event = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'maint', text: `O.S. Aberta: ${defect}` };
+
+            const batch = firestore.batch();
+            batch.set(firestore.collection('maintenance').doc(mId), maint);
+            batch.update(firestore.collection('fleet').doc(targetAssetId), { history: firebase.firestore.FieldValue.arrayUnion(event) });
+            await batch.commit();
+            
+            closeModal('newMaintModal'); 
+            showToast("Ordem de Manutenção lançada na Nuvem.");
+        }
+
+        async function resolveMaint(mId) {
+            const m = db.maintenance.find(x => x.id === mId);
+            if (!m) return;
+            const batch = firestore.batch();
+            const event = { date: new Date().toLocaleDateString('pt-BR'), time: new Date().toLocaleTimeString('pt-BR', {hour: '2-digit', minute:'2-digit'}), user: currentUser.name, type: 'maint', text: `O.S. Resolvida: ${m.defect}` };
+            
+            batch.update(firestore.collection('maintenance').doc(mId), { status: 'fechado', closeDate: new Date().toLocaleDateString('pt-BR') });
+            batch.update(firestore.collection('fleet').doc(m.assetId), { history: firebase.firestore.FieldValue.arrayUnion(event) });
+            await batch.commit();
+            showToast("Manutenção finalizada!");
+        }
+
+        function renderDashboard() {
+            document.getElementById('dashTotalEqp').textContent = db.fleet.length;
+            document.getElementById('dashMaintEqp').textContent = db.maintenance.filter(m => m.status === 'aberto').length;
+            document.getElementById('dashTripCount').textContent = (currentUser.role === 'admin' ? db.trips : db.trips.filter(t => t.loggedBy === currentUser.id || t.driverName === currentUser.name)).length;
+
+            const cityCountCacamba = {}; const cityCountJulieta = {};
+            CIDADES.forEach(c => { cityCountCacamba[c] = 0; cityCountJulieta[c] = 0; });
+            db.fleet.forEach(f => {
+                if (f.type === 'cacamba') cityCountCacamba[f.location] !== undefined ? cityCountCacamba[f.location]++ : cityCountCacamba['Outro']++;
+                else if (f.type === 'julieta') cityCountJulieta[f.location] !== undefined ? cityCountJulieta[f.location]++ : cityCountJulieta['Outro']++;
+            });
+
+            const tbody = document.getElementById('dashCityTable');
+            tbody.innerHTML = '';
+            for(const city of CIDADES) {
+                const countCac = cityCountCacamba[city] || 0; const countJul = cityCountJulieta[city] || 0;
+                if(countCac > 0 || countJul > 0 || city === 'Pátio Base') {
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-100 cursor-pointer transition-colors" onclick="openCityDetails('${city}')">
+                            <td class="px-4 py-3 font-medium flex items-center gap-2"><i data-lucide="map-pin" class="w-4 h-4 text-thv-main"></i> <span class="border-b border-dashed border-slate-300">${city}</span></td>
+                            <td class="px-4 py-3 text-center font-bold text-emerald-600"><span class="bg-emerald-50 px-3 py-1 rounded-lg border border-emerald-100 shadow-sm">${countCac}</span></td>
+                            <td class="px-4 py-3 text-center font-bold text-purple-600"><span class="bg-purple-50 px-3 py-1 rounded-lg border border-purple-100 shadow-sm">${countJul}</span></td>
+                        </tr>`;
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function renderFrotaCounters() {
+            document.getElementById('countCam').textContent = db.fleet.filter(f=>f.type==='caminhao').length + ' Unidades';
+            document.getElementById('countJul').textContent = db.fleet.filter(f=>f.type==='julieta').length + ' Unidades';
+            document.getElementById('countCac').textContent = db.fleet.filter(f=>f.type==='cacamba').length + ' Unidades';
+        }
+
+        function renderFleetGrid() {
+            const container = document.getElementById('grid-items-container');
+            container.innerHTML = '';
+            const items = db.fleet.filter(i => i.type === currentCategory);
+
+            items.forEach(item => {
+                let bColor = item.status === 'vermelho' ? 'border-l-red-500' : (item.status === 'laranja' ? 'border-l-orange-500' : 'border-l-green-500');
+                const inMaint = db.maintenance.some(m => m.assetId === item.id && m.status === 'aberto');
+                if(inMaint) bColor = 'border-l-red-600 bg-red-50/20';
+
+                let icons = inMaint ? `<i data-lucide="wrench" class="w-3.5 h-3.5 text-red-600"></i>` : (item.status === 'verde' ? `<i data-lucide="check-circle" class="w-3.5 h-3.5 text-green-500"></i>` : '');
+                const shortPlaca = (item.type !== 'cacamba' && item.placa) ? `<span class="bg-slate-100 text-slate-500 px-1.5 rounded text-[9px] uppercase border border-slate-200">${item.placa}</span>` : '';
+
+                container.innerHTML += `
+                    <div class="corp-card p-4 flex flex-col items-center justify-center cursor-pointer border-l-4 ${bColor} hover:-translate-y-1 relative" data-name="${item.name.toLowerCase()} ${(item.placa||'').toLowerCase()} ${item.location.toLowerCase()}" onclick="openDossier('${item.id}')">
+                        <div class="absolute top-2 right-2 flex gap-1">${icons}</div>
+                        <img src="${SVGs[item.type]}" class="w-16 h-16 mb-2 object-contain drop-shadow-md" onerror="this.src='https://placehold.co/100x100/F0F4F8/003A5D?text=IMG'">
+                        <span class="text-xs font-bold text-slate-800 text-center leading-tight mb-1">${item.name}</span>
+                        ${shortPlaca}
+                        <div class="mt-2 w-full bg-slate-50 border border-slate-100 rounded p-1 flex items-center justify-center gap-1 overflow-hidden">
+                            <i data-lucide="map-pin" class="w-3 h-3 text-thv-main shrink-0"></i>
+                            <span class="text-[10px] text-slate-600 font-semibold truncate">${item.location}</span>
+                        </div>
+                    </div>`;
+            });
+            lucide.createIcons(); filterFleet();
+        }
+
+        function openDossier(id) {
+            dossierId = id; const asset = db.fleet.find(a => a.id === id); tempPhotos = JSON.parse(JSON.stringify(asset.photos)); 
+            document.getElementById('dossierIconContainer').innerHTML = `<img src="${SVGs[asset.type]}" class="w-full h-full object-contain drop-shadow-sm" onerror="this.src='https://placehold.co/100x100/F0F4F8/003A5D?text=IMG'">`;
+            document.getElementById('dossierTitle').textContent = asset.name; document.getElementById('dossierPlaca').textContent = asset.placa || 'S/ PLACA'; document.getElementById('dossierLocation').textContent = `📍 ${asset.location}`;
+            const sBadge = document.getElementById('dossierStatusBadge'); sBadge.textContent = asset.status.toUpperCase(); sBadge.className = `px-2 py-0.5 rounded border border-white/40 text-xs font-bold ${asset.status==='verde'?'bg-green-500':(asset.status==='laranja'?'bg-orange-500':'bg-red-500')}`;
+            document.getElementById('formPlaca').value = asset.placa; document.getElementById('formKm').value = asset.km; document.getElementById('formLocation').value = asset.location; document.getElementById('formNotes').value = asset.notes;
+            document.querySelector(`input[name="formStatus"][value="${asset.status}"]`).checked = true;
+
+            const locEl = document.getElementById('formLocation');
+            if (currentUser.role !== 'admin') {
+                document.getElementById('statusRadioGroup').classList.add('hidden'); document.getElementById('statusRadioLabel').textContent = 'Observações de Vistoria';
+                locEl.disabled = true; locEl.classList.add('bg-slate-100', 'cursor-not-allowed', 'opacity-70'); locEl.classList.remove('bg-blue-50', 'cursor-pointer');
+            } else {
+                document.getElementById('statusRadioGroup').classList.remove('hidden'); document.getElementById('statusRadioLabel').textContent = 'Status e Observações de Vistoria';
+                locEl.disabled = false; locEl.classList.remove('bg-slate-100', 'cursor-not-allowed', 'opacity-70'); locEl.classList.add('bg-blue-50', 'cursor-pointer');
+            }
+
+            const sPl = document.getElementById('formPlacaContainer'); const sKm = document.getElementById('formKmContainer'); const sMulti = document.getElementById('multiPhotoSec'); const sSing = document.getElementById('singlePhotoSec');
+            if(asset.type === 'caminhao') { sPl.classList.remove('hidden'); sKm.classList.remove('hidden'); sMulti.classList.remove('hidden'); sSing.classList.add('hidden'); updatePhotosUI(true); }
+            else if(asset.type === 'julieta') { sPl.classList.remove('hidden'); sKm.classList.add('hidden'); sMulti.classList.remove('hidden'); sSing.classList.add('hidden'); updatePhotosUI(true); }
+            else { sPl.classList.add('hidden'); sKm.classList.add('hidden'); sMulti.classList.add('hidden'); sSing.classList.remove('hidden'); updatePhotosUI(false); }
+
+            switchDossierTab('ficha'); document.getElementById('assetDossierModal').classList.remove('hidden');
+        }
+
+        function updatePhotosUI(isM) {
+            if(isM) { ['frente','traseira','esq','dir'].forEach(s => { const img = document.getElementById(`img-${s}`); const btn = document.getElementById(`btn-${s}`);
+                if(tempPhotos[s]) { img.src = tempPhotos[s]; img.classList.remove('hidden'); btn.classList.add('opacity-0','hover:opacity-100','bg-black/50','text-white'); btn.classList.remove('text-slate-400'); }
+                else { img.classList.add('hidden'); btn.classList.remove('opacity-0','hover:opacity-100','bg-black/50','text-white'); btn.classList.add('text-slate-400'); } });
+            } else { const img = document.getElementById('img-unica'); const btn = document.getElementById('btn-unica');
+                if(tempPhotos.unica) { img.src = tempPhotos.unica; img.classList.remove('hidden'); btn.classList.add('opacity-0','hover:opacity-100','bg-black/50','text-white'); btn.classList.remove('text-slate-400'); }
+                else { img.classList.add('hidden'); btn.classList.remove('opacity-0','hover:opacity-100','bg-black/50','text-white'); btn.classList.add('text-slate-400'); }
+            }
+        }
+        function triggerPhotoUpload(slot) { photoSlot = slot; document.getElementById('photoInput').click(); }
+        function handlePhotoUpload(e) {
+            const file = e.target.files[0]; if(!file) return;
+            const r = new FileReader(); r.onload = function(evt) { const img = new Image(); img.onload = function() {
+                const c = document.createElement('canvas'); let w = img.width, h = img.height; const max = 800;
+                if(w>h && w>max){ h=Math.round(h*max/w); w=max; } else if(h>max){ w=Math.round(w*max/h); h=max; }
+                c.width=w; c.height=h; c.getContext('2d').drawImage(img,0,0,w,h);
+                tempPhotos[photoSlot] = c.toDataURL('image/jpeg', 0.6); updatePhotosUI(photoSlot !== 'unica'); document.getElementById('photoInput').value = '';
+            }; img.src = evt.target.result; }; r.readAsDataURL(file);
+        }
+
+        function renderHistoryTab() {
+            const asset = db.fleet.find(a => a.id === dossierId); const ul = document.getElementById('timelineList'); ul.innerHTML = '';
+            if(asset.history.length === 0) { ul.innerHTML = '<li class="text-sm text-slate-500 italic bg-white relative z-10 p-2">Nenhum evento.</li>'; return; }
+            [...asset.history].reverse().forEach(ev => {
+                let icon = '<i data-lucide="info" class="w-3.5 h-3.5 text-blue-500"></i>'; let bg = 'bg-blue-50';
+                if(ev.type === 'trip') { icon = '<i data-lucide="truck" class="w-3.5 h-3.5 text-emerald-500"></i>'; bg = 'bg-emerald-50'; }
+                if(ev.type === 'maint') { icon = '<i data-lucide="wrench" class="w-3.5 h-3.5 text-red-500"></i>'; bg = 'bg-red-50'; }
+                if(ev.type === 'warn') { icon = '<i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-orange-500"></i>'; bg = 'bg-orange-50'; }
+                ul.innerHTML += `<li class="relative pl-8"><div class="absolute left-0 top-1.5 w-6 h-6 rounded-full ${bg} border border-slate-200 flex items-center justify-center shadow-sm z-10">${icon}</div><div class="bg-white border border-slate-100 p-3 rounded shadow-sm text-sm relative z-10 hover:border-slate-200"><div class="flex justify-between items-start mb-1"><span class="font-bold text-slate-700">${ev.text}</span><span class="text-[10px] font-semibold text-slate-400 ml-2 whitespace-nowrap">${ev.date} ${ev.time}</span></div><span class="text-[10px] uppercase text-thv-main bg-thv-bg px-1.5 py-0.5 rounded font-bold mt-1 inline-block">👤 ${ev.user}</span></div></li>`;
+            }); lucide.createIcons();
+        }
+
+        function renderAssetMaintTab() {
+            const list = document.getElementById('assetMaintList'); list.innerHTML = '';
+            const maints = db.maintenance.filter(m => m.assetId === dossierId);
+            if(maints.length === 0) { list.innerHTML = '<div class="text-sm text-slate-500 italic p-4 text-center">Nenhuma manutenção registrada.</div>'; return; }
+            [...maints].reverse().forEach(m => {
+                const isOp = m.status === 'aberto';
+                const badge = isOp ? '<span class="bg-red-100 text-red-700 px-2 py-0.5 rounded text-xs font-bold border border-red-200">ABERTA</span>' : '<span class="bg-green-100 text-green-700 px-2 py-0.5 rounded text-xs font-bold border border-green-200">RESOLVIDA</span>';
+                let actionHtml = isOp ? (currentUser.role === 'admin' ? `<button type="button" onclick="resolveMaint('${m.id}')" class="text-xs bg-slate-100 border border-slate-300 hover:bg-green-50 hover:border-green-500 hover:text-green-700 px-3 py-1.5 rounded font-bold w-full">Marcar como Resolvido</button>` : `<div class="text-[10px] text-slate-400 italic text-center mt-2 p-1.5 bg-slate-50 border border-slate-100 rounded">Restrito Coordenação</div>`) : `<div class="text-[10px] text-slate-400 uppercase text-center mt-2 border-t border-slate-100 pt-2">Fechado em ${m.closeDate}</div>`;
+                list.innerHTML += `<div class="border ${isOp?'border-red-200':'border-slate-200'} rounded p-3 bg-white shadow-sm"><div class="flex justify-between items-center mb-2"><span class="text-xs font-bold text-slate-500">Abertura: ${m.openDate}</span>${badge}</div><p class="text-sm font-semibold text-slate-800 mb-2">${m.defect}</p>${actionHtml}</div>`;
+            });
+        }
+
+        function renderGlobalMaintenance() {
+            const tbody = document.getElementById('maintTableBody'); tbody.innerHTML = '';
+            if(db.maintenance.length === 0) { document.getElementById('emptyMaint').classList.remove('hidden'); return; }
+            document.getElementById('emptyMaint').classList.add('hidden');
+            [...db.maintenance].sort((a,b) => a.status === 'aberto' ? -1 : 1).forEach(m => {
+                const asset = db.fleet.find(a => a.id === m.assetId); const assetName = asset ? `${asset.name} <span class="text-[10px] bg-slate-100 px-1 rounded ml-1">${asset.placa}</span>` : 'Desc';
+                const isOp = m.status === 'aberto'; const sBadge = isOp ? `<span class="bg-red-100 text-red-600 px-2 py-0.5 rounded text-xs font-bold">Em Manutenção</span>` : `<span class="bg-green-100 text-green-600 px-2 py-0.5 rounded text-xs font-bold">Concluído</span>`;
+                let btn = isOp ? (currentUser.role === 'admin' ? `<button type="button" onclick="resolveMaint('${m.id}')" class="text-[10px] bg-white border border-slate-300 hover:bg-green-50 hover:text-green-700 px-3 py-1.5 rounded font-bold shadow-sm">Dar Baixa</button>` : `<span class="text-[10px] text-slate-400 italic">Restrito</span>`) : '-';
+                tbody.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-100"><td class="px-4 py-4">${m.openDate}</td><td class="px-4 py-4 font-semibold text-slate-800">${assetName}</td><td class="px-4 py-4">${m.defect}</td><td class="px-4 py-4">${asset ? asset.location : '-'}</td><td class="px-4 py-4 text-red-500 font-medium">${m.expected ? m.expected.split('-').reverse().join('/') : '-'}</td><td class="px-4 py-4 text-center">${sBadge}</td><td class="px-4 py-4 text-center">${btn}</td></tr>`;
+            });
+        }
+
+        function handleTripFilterChange() {
+            const val = document.getElementById('tripFilterPeriod').value; const customRange = document.getElementById('tripCustomDateRange');
+            if (val === 'personalizado') { customRange.classList.remove('hidden'); customRange.classList.add('flex'); } 
+            else { customRange.classList.add('hidden'); customRange.classList.remove('flex'); document.getElementById('tripFilterStart').value = ''; document.getElementById('tripFilterEnd').value = ''; }
+            renderTrips();
+        }
+
+        function renderTrips() {
+            const tbody = document.getElementById('tripsTableBody'); tbody.innerHTML = '';
+            let myTrips = currentUser.role === 'admin' ? db.trips : db.trips.filter(t => t.loggedBy === currentUser.id || t.driverName === currentUser.name);
+            const filterType = document.getElementById('tripFilterPeriod') ? document.getElementById('tripFilterPeriod').value : 'todos';
+            const today = new Date(); today.setHours(0, 0, 0, 0);
+            
+            myTrips = myTrips.filter(t => {
+                if (!t.date) return false; const [y, m, d] = t.date.split('-'); const tripDate = new Date(y, m - 1, d); 
+                if (filterType === 'hoje') return tripDate.getTime() === today.getTime();
+                if (filterType === 'semana') { const svn = new Date(today); svn.setDate(today.getDate() - 7); return tripDate >= svn && tripDate <= today; }
+                if (filterType === 'mes') return tripDate.getMonth() === today.getMonth() && tripDate.getFullYear() === today.getFullYear();
+                if (filterType === 'personalizado') {
+                    const startVal = document.getElementById('tripFilterStart').value; const endVal = document.getElementById('tripFilterEnd').value; let pass = true;
+                    if (startVal) { const [sy, sm, sd] = startVal.split('-'); if (tripDate < new Date(sy, sm - 1, sd)) pass = false; }
+                    if (endVal) { const [ey, em, ed] = endVal.split('-'); if (tripDate > new Date(ey, em - 1, ed)) pass = false; }
+                    return pass;
+                } return true;
+            });
+
+            if(myTrips.length === 0) { document.getElementById('emptyTrips').classList.remove('hidden'); document.getElementById('emptyTrips').innerHTML = "Nenhuma movimentação."; return; }
+            document.getElementById('emptyTrips').classList.add('hidden');
+
+            [...myTrips].sort((a,b) => new Date(b.date) - new Date(a.date)).forEach(t => {
+                const obsDisplay = t.notes ? `<br><span class="text-[10px] text-orange-600 font-semibold">Obs: ${t.notes}</span>` : '';
+                tbody.innerHTML += `<tr class="hover:bg-slate-50 border-b border-slate-50 last:border-0"><td class="px-4 py-3">${t.date.split('-').reverse().join('/')}</td><td class="px-4 py-3 font-bold text-thv-main">${t.driverName}</td><td class="px-4 py-3 font-semibold text-slate-700">${t.origin || 'Base'} ➔ ${t.destination}</td><td class="px-4 py-3"><div class="text-[10px] max-w-xs truncate bg-slate-100 border border-slate-200 px-2 py-1 rounded">${t.eqpString}</div></td><td class="px-4 py-3 text-slate-600 max-w-[250px] truncate"><span class="font-bold text-slate-800 text-xs">Transporte de Resíduos</span>${obsDisplay}</td></tr>`;
+            }); lucide.createIcons();
+        }
+
+        function toggleJulCacamba() { document.getElementById('tripJul').value ? document.getElementById('containerJulCacamba').classList.remove('hidden') : (document.getElementById('containerJulCacamba').classList.add('hidden'), document.getElementById('tripCac2').value = ''); }
+        function openTripModal() {
+            const pop = (selId, type) => { const el = document.getElementById(selId); el.innerHTML = type === 'caminhao' ? '' : '<option value="">-- Nenhuma / Vazio --</option>'; db.fleet.filter(f=>f.type===type).forEach(a => el.innerHTML += `<option value="${a.id}">${a.name} ${a.placa?`[${a.placa}]`:''} - Loc: ${a.location}</option>`); };
+            pop('tripTruck', 'caminhao'); pop('tripJul', 'julieta'); pop('tripCac1', 'cacamba'); pop('tripCac2', 'cacamba');
+            document.getElementById('tripDate').valueAsDate = new Date(); document.getElementById('tripNotes').value = ''; document.getElementById('tripOrigin').value = 'Pátio Base'; document.getElementById('tripCity').value = 'Pátio Base';
+            toggleJulCacamba(); document.getElementById('tripModal').classList.remove('hidden');
+        }
+        function openNewMaintModal(fromGlobal = false) {
+            isGlobalMaintMode = fromGlobal; const nameEl = document.getElementById('maintTargetName'); const selEl = document.getElementById('maintTargetSelect');
+            if(!fromGlobal && dossierId) { const asset = db.fleet.find(a=>a.id===dossierId); nameEl.textContent = `${asset.name} (${asset.placa||'s/p'})`; nameEl.classList.remove('hidden'); selEl.classList.add('hidden'); } 
+            else { selEl.innerHTML = '<option value="">-- Selecione o Equipamento --</option>'; db.fleet.forEach(a => selEl.innerHTML += `<option value="${a.id}">${a.name} ${a.placa?`[${a.placa}]`:''} - Loc: ${a.location}</option>`); nameEl.classList.add('hidden'); selEl.classList.remove('hidden'); }
+            document.getElementById('maintDefect').value = ''; document.getElementById('maintDate').value = ''; document.getElementById('newMaintModal').classList.remove('hidden');
+        }
+        function openQuickObsModal() { document.getElementById('quickObsText').value = ''; document.getElementById('quickObsModal').classList.remove('hidden'); }
+        function openCityDetails(city) {
+            document.getElementById('cityDetailsTitle').textContent = city; const list = document.getElementById('cityDetailsList'); list.innerHTML = '';
+            const eqps = db.fleet.filter(f => (f.type === 'cacamba' || f.type === 'julieta') && (f.location === city || (city === 'Outro' && !CIDADES.includes(f.location))));
+            if (eqps.length === 0) list.innerHTML = '<li class="text-sm text-slate-500 text-center p-4">Nenhum equipamento.</li>';
+            else { eqps.forEach(c => { const isJul = c.type === 'julieta'; const icon = isJul ? 'caravan' : 'archive'; const color = isJul ? 'purple' : 'emerald'; const p = c.type !== 'cacamba' ? (c.placa ? `<span class="text-[10px] bg-slate-100 text-slate-600 px-1.5 rounded uppercase border">${c.placa}</span>` : '') : '';
+                list.innerHTML += `<li class="bg-white border border-slate-200 p-3 rounded-lg flex justify-between items-center cursor-pointer hover:border-thv-main transition-all group" onclick="closeModal('cityDetailsModal'); switchTab('frota'); openDossier('${c.id}')"><div class="flex items-center gap-3"><div class="bg-${color}-50 text-${color}-600 p-2.5 rounded-lg"><i data-lucide="${icon}" class="w-5 h-5"></i></div><div><h4 class="font-bold text-slate-800 text-sm">${c.name}</h4>${p}</div></div><i data-lucide="chevron-right" class="w-5 h-5 text-slate-300"></i></li>`; }); }
+            lucide.createIcons(); document.getElementById('cityDetailsModal').classList.remove('hidden');
+        }
+        function switchDossierTab(tab) { document.querySelectorAll('.dossier-view').forEach(e => e.classList.add('hidden')); document.querySelectorAll('.inner-tab').forEach(e => e.classList.remove('active')); document.getElementById(`dossier-${tab}`).classList.remove('hidden'); document.getElementById(`dTab-${tab}`).classList.add('active'); if(tab === 'history') renderHistoryTab(); if(tab === 'maint') renderAssetMaintTab(); }
+        function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+        function showToast(msg, type='success') { const t = document.getElementById('toast'); t.querySelector('span').textContent = msg; t.className = `fixed bottom-6 right-6 transform translate-y-0 opacity-100 transition-all duration-300 z-[200] flex items-center gap-3 px-6 py-4 rounded shadow-xl text-sm font-bold border-l-4 bg-white ${type==='error'?'border-l-red-500 text-red-600':'border-l-thv-main text-slate-800'}`; setTimeout(() => { t.classList.add('translate-y-20', 'opacity-0'); t.classList.remove('translate-y-0', 'opacity-100'); }, 3000); }
+
+    </script>
+</body>
+</html>
